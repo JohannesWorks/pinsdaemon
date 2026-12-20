@@ -543,11 +543,13 @@ Alias endpoint for the same update behavior:
 ### 13. System Power Status
 
 - **URL**: `GET /system/power-status`
+- Pass `?fresh=true` before connecting equipment to bypass the cache. `usbOverCurrent` reports live USB hub or port overcurrent. It is null if probing is incomplete and no active fault was found.
 - **Behavior**: Reads `vcgencmd get_throttled` and caches the result for five minutes. On Raspberry Pi 5, `supplyVoltage` contains the measured 5V input rail; it is `null` on models without the `EXT5V_V` PMIC ADC.
 - **Response**:
   ```json
   {
     "supplyVoltage": 5.09,
+    "usbOverCurrent": false,
     "underVoltage": false,
     "underVoltageOccurred": false,
     "throttled": false,

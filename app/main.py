@@ -1265,6 +1265,7 @@ class PiTemperatureResponse(BaseModel):
 
 class PowerStatusResponse(BaseModel):
     supplyVoltage: Optional[float] = None
+    usbOverCurrent: Optional[bool] = None
     underVoltage: bool
     underVoltageOccurred: bool
     throttled: bool
@@ -3504,23 +3505,43 @@ async def _read_power_status() -> PowerStatusResponse:
     )
 
 
+async def _usb_over_current() -> Optional[bool]:
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "sudo", "-n", "/usr/local/bin/usb-power-status.py",
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+        )
+        try:
+            output, _ = await asyncio.wait_for(proc.communicate(), timeout=2)
+        except asyncio.TimeoutError:
+            proc.kill()
+            await proc.wait()
+            return None
+        if proc.returncode == 0:
+            return {b"active": True, b"clear": False}.get(output.strip())
+    except OSError:
+        pass
+    return None
+
+
 @app.get("/system/power-status", response_model=PowerStatusResponse, dependencies=[Depends(verify_token)])
-async def get_system_power_status():
+async def get_system_power_status(fresh: bool = False):
     """Return cached Raspberry Pi input-voltage and firmware throttling status."""
     global _power_status_cache
 
     now = time.monotonic()
     cached_at, cached_status = _power_status_cache
-    if cached_status is not None and now - cached_at < POWER_STATUS_CACHE_SECONDS:
+    if not fresh and cached_status is not None and now - cached_at < POWER_STATUS_CACHE_SECONDS:
         return cached_status
 
     async with _power_status_lock:
         now = time.monotonic()
         cached_at, cached_status = _power_status_cache
-        if cached_status is not None and now - cached_at < POWER_STATUS_CACHE_SECONDS:
+        if not fresh and cached_status is not None and now - cached_at < POWER_STATUS_CACHE_SECONDS:
             return cached_status
 
         status = await _read_power_status()
+        status.usbOverCurrent = await _usb_over_current()
         _power_status_cache = (now, status)
         return status
 

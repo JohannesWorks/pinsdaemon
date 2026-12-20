@@ -37,6 +37,7 @@ class PowerStatusApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             result.model_dump(),
             {
+                "usbOverCurrent": None,
                 "supplyVoltage": 4.8123,
                 "underVoltage": True,
                 "underVoltageOccurred": True,
@@ -58,6 +59,7 @@ class PowerStatusApiTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(raised.exception.status_code, 500)
 
+    @patch.object(main, "_usb_over_current", new=AsyncMock(return_value=True))
     async def test_endpoint_reuses_cached_status(self):
         status = main.PowerStatusResponse(
             underVoltage=False,
@@ -75,10 +77,13 @@ class PowerStatusApiTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(main, "_read_power_status", new=AsyncMock(return_value=status)) as read:
             first = await main.get_system_power_status()
             second = await main.get_system_power_status()
+            read.assert_awaited_once()
+            self.assertTrue(second.usbOverCurrent)
+            await main.get_system_power_status(fresh=True)
+            self.assertEqual(read.await_count, 2)
 
         self.assertIs(first, status)
         self.assertIs(second, status)
-        read.assert_awaited_once()
 
 
 if __name__ == "__main__":

@@ -77,6 +77,7 @@ jobs:
         cp scripts/manage-samba.sh build/usr/local/bin/
         cp scripts/manage-localization.sh build/usr/local/bin/
         cp scripts/manage-swap.py build/usr/local/bin/
+        install -m 755 scripts/usb-power-status.py build/usr/local/bin/
         cp scripts/manage-repository.py build/usr/local/bin/
         cp scripts/pins-rig-name build/usr/local/bin/
         cp scripts/wifi-connect.sh build/usr/local/bin/
